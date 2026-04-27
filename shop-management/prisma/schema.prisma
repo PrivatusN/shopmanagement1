@@ -1,0 +1,115 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Enums are not supported by the SQLite connector in this Prisma version.
+// We store them as plain strings and validate in the app.
+
+model Setting {
+  id     String @id @default(cuid())
+  key    String @unique
+  value  String
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  role      String   @default("CASHIER")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  sales         Sale[]         @relation("EmployeeSales")
+  inventoryLogs InventoryLog[] @relation("EmployeeLogs")
+
+  @@map("users")
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // Relations
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id         String    @id @default(cuid())
+  name       String
+  categoryId String
+  price      Float
+  quantity   Int       @default(0)
+  barcode    String?   @unique
+  image      String?
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  // Relations
+  category      Category      @relation(fields: [categoryId], references: [id])
+  saleItems     SaleItem[]
+  inventoryLogs InventoryLog[]
+
+  @@map("products")
+}
+
+model Sale {
+  id            String        @id @default(cuid())
+  employeeId    String
+  total         Float
+  paymentMethod String
+  date          DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+
+  // Relations
+  employee  User       @relation("EmployeeSales", fields: [employeeId], references: [id])
+  saleItems SaleItem[]
+
+  @@map("sales")
+}
+
+model SaleItem {
+  id        String  @id @default(cuid())
+  saleId    String
+  productId String
+  quantity  Int
+  price     Float // Price at time of sale
+
+  // Relations
+  sale    Sale    @relation(fields: [saleId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("sale_items")
+}
+
+model InventoryLog {
+  id         String           @id @default(cuid())
+  productId  String
+  change     Int // Positive for add, negative for subtract
+  action     String
+  reason     String? // Optional reason
+  employeeId String
+  date       DateTime         @default(now())
+
+  // Relations
+  product  Product @relation(fields: [productId], references: [id])
+  employee User    @relation("EmployeeLogs", fields: [employeeId], references: [id])
+
+  @@map("inventory_logs")
+}
